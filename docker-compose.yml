@@ -59,7 +59,9 @@ services:
       - "6379:6379"
 
   minio:
-    image: minio/minio:latest
+    build:
+      context: ./infra/minio
+      target: server
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -71,7 +73,9 @@ services:
       - minio_data:/data
 
   minio-init:
-    image: minio/mc:latest
+    build:
+      context: ./infra/minio
+      target: client
     depends_on:
       - minio
     entrypoint: >
