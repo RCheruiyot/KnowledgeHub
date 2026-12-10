@@ -1,12 +1,17 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Pool } from 'pg';
 
 @Injectable()
-export class DatabaseService extends Pool implements OnModuleDestroy {
+export class DatabaseService extends Pool implements OnModuleDestroy, OnModuleInit {
   constructor() {
     super({
       connectionString: getPostgresUrl(),
     });
+  }
+
+  async onModuleInit() {
+    // Upgrade existing development databases before document jobs resume.
+    await this.query('ALTER TABLE documents ADD COLUMN IF NOT EXISTS failure_reason text');
   }
 
   async onModuleDestroy() {

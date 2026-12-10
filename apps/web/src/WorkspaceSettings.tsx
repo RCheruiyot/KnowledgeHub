@@ -9,6 +9,7 @@ import {
   Select,
   Text,
   TextField,
+  Tooltip,
 } from '@radix-ui/themes';
 import {
   Auth,
@@ -108,9 +109,12 @@ export function WorkspaceSettings({
       {canManageMembers && (
         <form onSubmit={handleAddMember}>
           <Flex direction="column" gap="2" mt="4">
+            <label htmlFor="member-email"><Text size="2" weight="medium">Invite by email</Text></label>
             <TextField.Root>
               <TextField.Input
+                id="member-email"
                 type="email"
+                required
                 placeholder="teammate@example.com"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -122,7 +126,7 @@ export function WorkspaceSettings({
                 value={role}
                 onValueChange={(value) => setRole(value as Exclude<MemberRole, 'owner'>)}
               >
-                <Select.Trigger style={{ flex: 1 }} />
+                <Select.Trigger aria-label="New member role" style={{ flex: 1 }} />
                 <Select.Content>
                   <Select.Item value="member">member</Select.Item>
                   {currentUserRole === 'owner' && <Select.Item value="admin">admin</Select.Item>}
@@ -140,10 +144,12 @@ export function WorkspaceSettings({
       <Flex direction="column" gap="3" mt="4">
         {members.map((member) => (
           <Flex key={member.user_id} align="center" gap="3" wrap="wrap">
-            <Box style={{ flex: 1, minWidth: 0 }}>
-              <Text size="2" weight="bold">
-                {member.email}
-              </Text>
+            <Box style={{ flex: 1, minWidth: 120 }}>
+              <Tooltip content={member.email}>
+                <Text as="div" className="truncate" tabIndex={0} size="2" weight="bold" style={{ display: 'block' }}>
+                  {member.email}
+                </Text>
+              </Tooltip>
             </Box>
 
             {canManageRoles ? (
@@ -152,7 +158,7 @@ export function WorkspaceSettings({
                 onValueChange={(value) => handleRoleChange(member, value as MemberRole)}
                 disabled={busyUserId === member.user_id}
               >
-                <Select.Trigger style={{ width: 104 }} />
+                <Select.Trigger aria-label={`Role for ${member.email}`} style={{ width: 104 }} />
                 <Select.Content>
                   <Select.Item value="owner">owner</Select.Item>
                   <Select.Item value="admin">admin</Select.Item>

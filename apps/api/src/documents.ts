@@ -17,6 +17,7 @@ import { AuthGuard } from './auth.guard';
 import { DatabaseService } from './database.service';
 import { DocumentJobsService } from './document-jobs';
 import { StorageService } from './storage.service';
+import { FailedUploadsService } from './failed-uploads';
 
 type AuthedRequest = Request & { user: { sub: string } };
 type MemberRole = 'owner' | 'admin' | 'member';
@@ -34,6 +35,7 @@ export class DocumentsService {
     private db: DatabaseService,
     private storage: StorageService,
     private jobs: DocumentJobsService,
+    private failedUploads: FailedUploadsService,
   ) {}
 
   async list(organizationId: string, userId: string) {
@@ -47,17 +49,24 @@ export class DocumentsService {
             d.filename,
             d.mime_type,
             d.status,
+            d.failure_reason,
             d.created_at,
             COUNT(c.id)::int chunk_count
           FROM documents d
           LEFT JOIN document_chunks c ON c.document_id = d.id
           WHERE d.organization_id = $1
+            AND d.status <> 'failed'
           GROUP BY d.id
           ORDER BY d.created_at DESC
         `,
         [organizationId],
       )
     ).rows;
+  }
+
+  async failures(organizationId: string, userId: string) {
+    await this.member(organizationId, userId);
+    return this.failedUploads.list(organizationId);
   }
 
   async detail(organizationId: string, userId: string, documentId: string) {
@@ -90,28 +99,36 @@ export class DocumentsService {
     const key = `${organizationId}/${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     await this.storage.put(key, file.buffer, file.mimetype);
 
-    const document = await this.db.query(
-      `
-        INSERT INTO documents(organization_id, filename, storage_key, mime_type)
-        VALUES($1, $2, $3, $4)
-        RETURNING id, filename, mime_type, status, created_at
-      `,
-      [organizationId, file.originalname, key, file.mimetype],
-    );
+    let documentId: string | undefined;
+    try {
+      const document = await this.db.query(
+        `
+          INSERT INTO documents(organization_id, filename, storage_key, mime_type)
+          VALUES($1, $2, $3, $4)
+          RETURNING id, filename, mime_type, status, created_at
+        `,
+        [organizationId, file.originalname, key, file.mimetype],
+      );
 
-    this.jobs.enqueue(document.rows[0].id);
-
-    return this.detail(organizationId, userId, document.rows[0].id);
+      documentId = document.rows[0].id;
+      const detail = await this.detail(organizationId, userId, document.rows[0].id);
+      this.jobs.enqueue(document.rows[0].id);
+      return detail;
+    } catch (error) {
+      await this.storage.remove(key);
+      if (documentId) await this.db.query('DELETE FROM documents WHERE id=$1', [documentId]);
+      throw error;
+    }
   }
 
   async reprocess(organizationId: string, userId: string, documentId: string) {
     await this.requireDocumentManager(organizationId, userId);
     await this.requireDocument(organizationId, documentId);
 
-    await this.db.query("UPDATE documents SET status='processing' WHERE id=$1", [documentId]);
+    await this.db.query("UPDATE documents SET status='processing', failure_reason=NULL WHERE id=$1", [documentId]);
+    const detail = await this.detail(organizationId, userId, documentId);
     this.jobs.enqueue(documentId);
-
-    return this.detail(organizationId, userId, documentId);
+    return detail;
   }
 
   async remove(organizationId: string, userId: string, documentId: string) {
@@ -158,6 +175,7 @@ export class DocumentsService {
           d.storage_key,
           d.mime_type,
           d.status,
+          d.failure_reason,
           d.created_at,
           COUNT(c.id)::int chunk_count
         FROM documents d
@@ -196,6 +214,11 @@ export class DocumentsController {
   @Get()
   list(@Param('organizationId') organizationId: string, @Req() req: AuthedRequest) {
     return this.documents.list(organizationId, req.user.sub);
+  }
+
+  @Get('failures')
+  failures(@Param('organizationId') organizationId: string, @Req() req: AuthedRequest) {
+    return this.documents.failures(organizationId, req.user.sub);
   }
 
   @Get(':documentId')

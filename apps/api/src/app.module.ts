@@ -8,6 +8,7 @@ import { DocumentsController, DocumentsService } from './documents';
 import { OpenAIService } from './openai.service';
 import { OrganizationsController, OrganizationsService } from './organizations';
 import { StorageService } from './storage.service';
+import { FailedUploadsService } from './failed-uploads';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { StorageService } from './storage.service';
   providers: [
     DatabaseService,
     StorageService,
+    FailedUploadsService,
     OpenAIService,
     AuthService,
     DocumentProcessorService,

@@ -1,9 +1,11 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
-import mammoth from 'mammoth';
-import pdf from 'pdf-parse';
+import mammoth = require('mammoth');
+import pdf = require('pdf-parse');
 import { DatabaseService } from './database.service';
 import { OpenAIService } from './openai.service';
 import { StorageService } from './storage.service';
+import { processingFailureReason, ProcessingStage } from './document-errors';
+import { FailedUploadsService } from './failed-uploads';
 
 @Injectable()
 export class DocumentProcessorService {
@@ -11,12 +13,13 @@ export class DocumentProcessorService {
     private db: DatabaseService,
     private storage: StorageService,
     private ai: OpenAIService,
+    private failedUploads: FailedUploadsService,
   ) {}
 
   async process(documentId: string) {
     const result = await this.db.query(
       `
-        SELECT id, storage_key, mime_type
+        SELECT id, organization_id, filename, storage_key, mime_type
         FROM documents
         WHERE id = $1
       `,
@@ -29,8 +32,10 @@ export class DocumentProcessorService {
       return;
     }
 
+    let stage: ProcessingStage = 'storage';
     try {
       const buffer = await this.storage.get(document.storage_key);
+      stage = 'extraction';
       const text = await extractText(buffer, document.mime_type);
       const chunks = splitIntoChunks(text);
 
@@ -38,7 +43,9 @@ export class DocumentProcessorService {
         throw new Error('No extractable text was found in this document');
       }
 
+      stage = 'embedding';
       const embeddings = await this.ai.embed(chunks);
+      stage = 'indexing';
       const client = await this.db.connect();
 
       try {
@@ -55,7 +62,7 @@ export class DocumentProcessorService {
           );
         }
 
-        await client.query("UPDATE documents SET status='ready' WHERE id=$1", [documentId]);
+        await client.query("UPDATE documents SET status='ready', failure_reason=NULL WHERE id=$1", [documentId]);
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK');
@@ -64,7 +71,16 @@ export class DocumentProcessorService {
         client.release();
       }
     } catch (error) {
-      await this.db.query("UPDATE documents SET status='failed' WHERE id=$1", [documentId]);
+      const reason = processingFailureReason(error, stage);
+      await this.db.query("UPDATE documents SET status='failed', failure_reason=$2 WHERE id=$1", [
+        documentId,
+        reason,
+      ]);
+      try {
+        await this.failedUploads.discard(document, reason);
+      } catch {
+        // The cleanup service retries failed deletions without repeating AI requests.
+      }
       throw error;
     }
   }
@@ -134,7 +150,9 @@ export class DocumentJobsService implements OnApplicationBootstrap {
 
 async function extractText(buffer: Buffer, mimeType: string) {
   if (mimeType === 'application/pdf') {
-    return (await pdf(buffer)).text;
+    // PDF.js expects Uint8Array slicing semantics; Buffer.slice() returns a view.
+    // pdf-parse's older type definitions only declare Buffer input.
+    return (await pdf(new Uint8Array(buffer) as Buffer)).text;
   }
 
   if (mimeType.includes('wordprocessingml')) {

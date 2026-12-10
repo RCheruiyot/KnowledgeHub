@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node ../../node_modules/@nestjs/cli/bin/nest.js start --watch",
     "build": "node ../../node_modules/@nestjs/cli/bin/nest.js build",
-    "start": "node dist/main"
+    "start": "node dist/main",
+    "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.800.0",

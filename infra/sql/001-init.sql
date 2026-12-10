@@ -31,6 +31,7 @@ CREATE TABLE documents (
   storage_key text NOT NULL,
   mime_type text NOT NULL,
   status document_status NOT NULL DEFAULT 'processing',
+  failure_reason text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

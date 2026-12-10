@@ -19,27 +19,6 @@ images are no longer publicly available on Docker Hub. The first build downloads
 Go dependencies and can take several minutes; Docker caches subsequent builds.
 Existing MinIO data remains in the `minio_data` volume.
 
-## Deploy the frontend to Cloudflare Workers
-
-The root `wrangler.jsonc` builds and deploys the React frontend as static assets.
-For a Git-connected Worker, use these settings:
-
-- Root directory: repository root (`/`).
-- Build command: leave empty; Wrangler runs `npm run build:web` before deployment.
-- Deploy command: `npx wrangler deploy`.
-- Build variable: `VITE_API_URL=https://<your-public-api-host>`.
-
-Set `VITE_API_URL` before deploying: Vite embeds it into the frontend bundle.
-Its default, `http://localhost:3000`, is only suitable for local development.
-Use the existing Worker name in `wrangler.jsonc` if your Cloudflare project has
-a different name.
-
-This deployment hosts the frontend only. The NestJS API, PostgreSQL with
-pgvector, and S3-compatible storage still need separate hosting. The current
-Docker Compose stack is not deployed by Wrangler. Configure the hosted API's
-`WEB_ORIGIN` to the exact HTTPS frontend origin, plus its database, storage,
-`JWT_SECRET`, and `OPENAI_API_KEY` environment variables.
-
 ## What is implemented
 
 - JWT registration/login and a default owner workspace

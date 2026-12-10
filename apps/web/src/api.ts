@@ -29,9 +29,12 @@ export type DocumentRecord = {
   filename: string;
   mime_type: string;
   status: 'processing' | 'ready' | 'failed';
+  failure_reason: string | null;
   created_at: string;
   chunk_count: number;
 };
+
+export type UploadFailure = { id: string; filename: string; reason: string };
 
 export type DocumentChunkPreview = {
   id: string;
@@ -102,6 +105,12 @@ export function authenticate(mode: 'login' | 'register', email: string, password
 
 export function listDocuments(auth: Auth) {
   return request<DocumentRecord[]>(`/organizations/${auth.organization.id}/documents`, {
+    token: auth.token,
+  });
+}
+
+export function listUploadFailures(auth: Auth) {
+  return request<UploadFailure[]>(`/organizations/${auth.organization.id}/documents/failures`, {
     token: auth.token,
   });
 }
