@@ -5,4 +5,5 @@ COPY apps/api/package.json ./apps/api/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY . /app
 RUN npm install
-CMD ["npm", "run", "dev", "-w", "@knowledgehub/api"]
+RUN npm run build -w @knowledgehub/api
+CMD ["node", "apps/api/dist/main.js"]

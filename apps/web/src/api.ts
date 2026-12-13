@@ -1,6 +1,12 @@
+import { readAnswer } from './answerStream';
+import { createRequest } from './request';
+
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+export type AuthUser = { id: string; email: string; username: string | null };
+
 export type Auth = {
+  user?: AuthUser;
   token: string;
   organization: {
     id: string;
@@ -13,6 +19,7 @@ export type MemberRole = 'owner' | 'admin' | 'member';
 
 export type Citation = {
   number: number;
+  documentId: string;
   filename: string;
   excerpt: string;
 };
@@ -20,6 +27,8 @@ export type Citation = {
 export type Conversation = {
   id: string;
   title: string;
+  can_manage: boolean;
+  document_ids: string[] | null;
   message_count: number;
   last_message_at: string | null;
 };
@@ -31,22 +40,10 @@ export type DocumentRecord = {
   status: 'processing' | 'ready' | 'failed';
   failure_reason: string | null;
   created_at: string;
-  chunk_count: number;
+  size_bytes: number | null;
 };
 
 export type UploadFailure = { id: string; filename: string; reason: string };
-
-export type DocumentChunkPreview = {
-  id: string;
-  chunk_index: number;
-  content: string;
-  preview: string;
-};
-
-export type DocumentDetail = DocumentRecord & {
-  storage_key: string;
-  chunks: DocumentChunkPreview[];
-};
 
 export type Message = {
   id: string;
@@ -59,6 +56,7 @@ export type Message = {
 export type WorkspaceMember = {
   user_id: string;
   email: string;
+  username: string | null;
   role: MemberRole;
   joined_at: string;
 };
@@ -68,38 +66,29 @@ export type WorkspaceMembersResponse = {
   members: WorkspaceMember[];
 };
 
-type RequestOptions = RequestInit & {
-  token?: string;
-};
+const request = createRequest(API);
 
-async function request<T>(path: string, options: RequestOptions = {}) {
-  const headers = new Headers(options.headers);
-
-  if (options.token) {
-    headers.set('authorization', `Bearer ${options.token}`);
-  }
-
-  const response = await fetch(`${API}${path}`, {
-    ...options,
-    headers,
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(data?.message || 'Request failed');
-  }
-
-  return data as T;
-}
-
-export function authenticate(mode: 'login' | 'register', email: string, password: string) {
+export function authenticate(mode: 'login' | 'register', identifier: string, password: string, username?: string) {
   return request<Auth>(`/auth/${mode}`, {
     method: 'POST',
+    timeoutMs: 30_000,
     headers: {
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(mode === 'register' ? { email: identifier.trim(), username: username?.trim(), password } : { identifier: identifier.trim(), password }),
+  });
+}
+
+export function getProfile(auth: Auth) {
+  return request<AuthUser>('/auth/me', { token: auth.token });
+}
+
+export function updateProfile(auth: Auth, username: string) {
+  return request<AuthUser>('/auth/me', {
+    token: auth.token,
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: username.trim() }),
   });
 }
 
@@ -119,24 +108,20 @@ export function uploadDocument(auth: Auth, file: File) {
   const body = new FormData();
   body.append('file', file);
 
-  return request<DocumentDetail>(`/organizations/${auth.organization.id}/documents`, {
+  return request<DocumentRecord>(`/organizations/${auth.organization.id}/documents`, {
     method: 'POST',
     token: auth.token,
     body,
   });
 }
 
-export function getDocument(auth: Auth, documentId: string) {
-  return request<DocumentDetail>(
-    `/organizations/${auth.organization.id}/documents/${documentId}`,
-    {
-      token: auth.token,
-    },
-  );
+export function previewDocument(auth: Auth, documentId: string) {
+  return request<Blob>(`/organizations/${auth.organization.id}/documents/${documentId}/preview`,
+    { token: auth.token }, response => response.blob());
 }
 
 export function reprocessDocument(auth: Auth, documentId: string) {
-  return request<DocumentDetail>(
+  return request<DocumentRecord>(
     `/organizations/${auth.organization.id}/documents/${documentId}/reprocess`,
     {
       method: 'POST',
@@ -155,18 +140,27 @@ export function deleteDocument(auth: Auth, documentId: string) {
   );
 }
 
-export function askQuestion(auth: Auth, question: string, conversationId?: string) {
-  return request<{
-    conversationId: string;
-    answer: string;
-    citations: Citation[];
-  }>(`/organizations/${auth.organization.id}/chat`, {
-    method: 'POST',
-    token: auth.token,
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ question, conversationId }),
+export function askQuestion(auth: Auth, question: string, conversationId: string | undefined,
+                            documentIds: string[] | null, onDelta: (delta: string) => void) {
+  return request<{ conversationId: string; answer: string; citations: Citation[] }>(
+    `/organizations/${auth.organization.id}/chat/stream`, {
+      method: 'POST',
+      token: auth.token,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question, conversationId, documentIds }),
+    }, response => readAnswer(response, onDelta));
+}
+
+export function renameConversation(auth: Auth, id: string, title: string) {
+  return request<{ ok: true }>(`/organizations/${auth.organization.id}/chat/conversations/${id}`, {
+    method: 'PATCH', token: auth.token, headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function deleteConversation(auth: Auth, id: string) {
+  return request<{ ok: true }>(`/organizations/${auth.organization.id}/chat/conversations/${id}`, {
+    method: 'DELETE', token: auth.token,
   });
 }
 

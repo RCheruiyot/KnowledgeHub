@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -27,6 +28,11 @@ export class StorageService {
         ContentType: contentType,
       }),
     );
+  }
+
+  async size(key: string) {
+    const result = await this.client.send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }));
+    return result.ContentLength;
   }
 
   async get(key: string) {

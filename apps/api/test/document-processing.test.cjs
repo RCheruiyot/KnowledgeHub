@@ -44,3 +44,19 @@ for (const [extension, mimeType] of [
     assert.equal(released, true);
   });
 }
+
+test('failed reprocessing retains the original file and previously indexed text', async () => {
+  let restored = false;
+  const db = { async query(sql) {
+    if (sql.includes('FROM documents')) return { rows: [{ id: 'doc', storage_key: 'key', mime_type: 'text/plain' }] };
+    assert.match(sql, /status='ready'/);
+    assert.match(sql, /EXISTS.*document_chunks/);
+    restored = true;
+    return { rowCount: 1 };
+  } };
+  const processor = new DocumentProcessorService(db, { async get() { return Buffer.from('text'); } },
+    { async embed() { throw new Error('embedding failed'); } },
+    { async discard() { assert.fail('Document should be preserved'); } });
+  await assert.rejects(processor.process('doc'), /embedding failed/);
+  assert.equal(restored, true);
+});

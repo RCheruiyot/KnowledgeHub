@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
+  StreamableFile,
   Injectable,
   Param,
   Post,
@@ -15,7 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { AuthGuard } from './auth.guard';
 import { DatabaseService } from './database.service';
-import { DocumentJobsService } from './document-jobs';
+import { DocumentJobsService, extractText } from './document-jobs';
 import { StorageService } from './storage.service';
 import { FailedUploadsService } from './failed-uploads';
 
@@ -41,13 +43,15 @@ export class DocumentsService {
   async list(organizationId: string, userId: string) {
     await this.member(organizationId, userId);
 
-    return (
+    const documents = (
       await this.db.query(
         `
           SELECT
             d.id,
             d.filename,
             d.mime_type,
+            d.storage_key,
+            d.size_bytes,
             d.status,
             d.failure_reason,
             d.created_at,
@@ -62,6 +66,27 @@ export class DocumentsService {
         [organizationId],
       )
     ).rows;
+
+    // Backfill metadata for older uploads without downloading their contents.
+    await Promise.all(documents.filter(d => d.size_bytes == null).slice(0, 10).map(async d => {
+      const size = await this.storage.size(d.storage_key).catch(() => undefined);
+      if (size !== undefined) {
+        await this.db.query('UPDATE documents SET size_bytes=$2 WHERE id=$1', [d.id, size]);
+        d.size_bytes = size;
+      }
+    }));
+    return documents.map(({ storage_key, ...metadata }) => metadata);
+  }
+
+  async preview(organizationId: string, userId: string, documentId: string) {
+    await this.member(organizationId, userId);
+    const document = await this.requireDocument(organizationId, documentId);
+    const buffer = await this.storage.get(document.storage_key);
+    if (document.mime_type === 'application/pdf') {
+      return new StreamableFile(buffer, { type: 'application/pdf' });
+    }
+    const text = await extractText(buffer, document.mime_type);
+    return new StreamableFile(Buffer.from(text), { type: 'text/plain; charset=utf-8' });
   }
 
   async failures(organizationId: string, userId: string) {
@@ -103,11 +128,11 @@ export class DocumentsService {
     try {
       const document = await this.db.query(
         `
-          INSERT INTO documents(organization_id, filename, storage_key, mime_type)
-          VALUES($1, $2, $3, $4)
+          INSERT INTO documents(organization_id, filename, storage_key, mime_type, size_bytes)
+          VALUES($1, $2, $3, $4, $5)
           RETURNING id, filename, mime_type, status, created_at
         `,
-        [organizationId, file.originalname, key, file.mimetype],
+        [organizationId, file.originalname, key, file.mimetype, file.size],
       );
 
       documentId = document.rows[0].id;
@@ -173,6 +198,7 @@ export class DocumentsService {
           d.id,
           d.filename,
           d.storage_key,
+          d.size_bytes,
           d.mime_type,
           d.status,
           d.failure_reason,
@@ -219,6 +245,17 @@ export class DocumentsController {
   @Get('failures')
   failures(@Param('organizationId') organizationId: string, @Req() req: AuthedRequest) {
     return this.documents.failures(organizationId, req.user.sub);
+  }
+
+  @Get(':documentId/preview')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  preview(
+    @Param('organizationId') organizationId: string,
+    @Param('documentId') documentId: string,
+    @Req() req: AuthedRequest,
+  ) {
+    return this.documents.preview(organizationId, req.user.sub, documentId);
   }
 
   @Get(':documentId')

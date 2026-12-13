@@ -72,6 +72,13 @@ export class DocumentProcessorService {
       }
     } catch (error) {
       const reason = processingFailureReason(error, stage);
+      // Reprocessing rolls back atomically. Keep the previous searchable version on failure.
+      const restored = await this.db.query(
+        `UPDATE documents SET status='ready', failure_reason=$2 WHERE id=$1
+         AND EXISTS (SELECT 1 FROM document_chunks WHERE document_id=$1)`,
+        [documentId, reason],
+      );
+      if (restored.rowCount) throw error;
       await this.db.query("UPDATE documents SET status='failed', failure_reason=$2 WHERE id=$1", [
         documentId,
         reason,
@@ -148,7 +155,7 @@ export class DocumentJobsService implements OnApplicationBootstrap {
   }
 }
 
-async function extractText(buffer: Buffer, mimeType: string) {
+export async function extractText(buffer: Buffer, mimeType: string) {
   if (mimeType === 'application/pdf') {
     // PDF.js expects Uint8Array slicing semantics; Buffer.slice() returns a view.
     // pdf-parse's older type definitions only declare Buffer input.

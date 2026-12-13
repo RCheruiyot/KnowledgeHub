@@ -22,9 +22,12 @@ services:
       JWT_SECRET: dev-secret
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     depends_on:
-      - postgres
-      - redis
-      - minio
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
     restart: unless-stopped
 
   web:
@@ -43,6 +46,12 @@ services:
 
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "atlas", "-d", "atlas"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     environment:
       POSTGRES_USER: atlas
       POSTGRES_PASSWORD: atlas
@@ -55,10 +64,12 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     ports:
       - "6379:6379"
 
   minio:
+    restart: unless-stopped
     build:
       context: ./infra/minio
       target: server

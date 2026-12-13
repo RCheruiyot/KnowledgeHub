@@ -7,9 +7,12 @@ CREATE TYPE document_status AS ENUM ('processing', 'ready', 'failed');
 CREATE TABLE users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email text NOT NULL UNIQUE,
+  username text,
   password_hash text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX users_username_lower_key ON users (lower(username));
 
 CREATE TABLE organizations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -30,6 +33,7 @@ CREATE TABLE documents (
   filename text NOT NULL,
   storage_key text NOT NULL,
   mime_type text NOT NULL,
+  size_bytes integer,
   status document_status NOT NULL DEFAULT 'processing',
   failure_reason text,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -49,6 +53,8 @@ CREATE INDEX document_chunks_embedding_idx
 CREATE TABLE conversations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  document_ids uuid[],
   title text NOT NULL DEFAULT 'New conversation',
   created_at timestamptz NOT NULL DEFAULT now()
 );

@@ -11,30 +11,37 @@ import {
   TextField,
 } from '@radix-ui/themes';
 import { Auth, authenticate } from './api';
+import { ApiRequestError } from './request';
+import { ArrowLeftIcon } from '@radix-ui/react-icons';
 
 type Props = {
+  mode: 'login' | 'register';
   onAuthenticated: (auth: Auth) => void;
 };
 
-export function AuthScreen({ onAuthenticated }: Props) {
-  const [mode, setMode] = useState<'login' | 'register'>('register');
+export function AuthScreen({ mode, onAuthenticated }: Props) {
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [notice, setNotice] = useState('');
+  const [requestError, setRequestError] = useState<ApiRequestError | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setNotice('');
+    setRequestError(null);
 
     try {
-      const auth = await authenticate(mode, email, password);
+      const auth = await authenticate(mode, mode === 'register' ? email : identifier, password, username);
       localStorage.setItem('atlas-auth', JSON.stringify(auth));
       onAuthenticated(auth);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Something went wrong');
+      setRequestError(error instanceof ApiRequestError ? error : null);
     } finally {
       setBusy(false);
     }
@@ -52,8 +59,11 @@ export function AuthScreen({ onAuthenticated }: Props) {
     >
       <Card size="3" style={{ width: 'min(420px, 100%)', padding: 32 }}>
         <Flex direction="column" gap="3">
+          <nav aria-label="Main navigation">
+            <Link href="#/home" size="2"><ArrowLeftIcon style={{ verticalAlign: 'middle', marginRight: 6 }} />Home</Link>
+          </nav>
           <Link
-            href="#"
+            href="#/home"
             style={{
               textDecoration: 'none',
               color: 'inherit',
@@ -69,22 +79,51 @@ export function AuthScreen({ onAuthenticated }: Props) {
           </Text>
 
           <Heading as="h1" size="7">
-            {mode === 'register' ? 'Start your workspace.' : 'Welcome back.'}
+            {mode === 'register' ? 'Create your account' : 'Sign in to KnowledgeHub'}
           </Heading>
 
-          <Text color="gray">Upload your team&apos;s knowledge and get cited answers.</Text>
+          <Text color="gray">
+            {mode === 'register'
+              ? 'Create an account to start your workspace, upload documents, and get answers with sources.'
+              : 'Sign in to access your workspace, documents, and conversations.'}
+          </Text>
 
           <form onSubmit={handleSubmit}>
             <Flex direction="column" gap="3">
+              {mode === 'register' && (
+                <label>
+                  <Text as="div" size="2" weight="bold" style={{ marginBottom: 6 }}>Username</Text>
+                  <TextField.Root>
+                    <TextField.Input
+                      name="username"
+                      autoComplete="username"
+                      value={username}
+                      onChange={(event) => setUsername(event.target.value)}
+                      minLength={3}
+                      maxLength={30}
+                      pattern="[a-zA-Z0-9_.\-]+"
+                      aria-describedby="username-help"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required
+                    />
+                  </TextField.Root>
+                  <Text as="div" id="username-help" size="1" color="gray" mt="1">3–30 letters, numbers, dots, underscores, or hyphens. You can use this to sign in.</Text>
+                </label>
+              )}
               <label>
                 <Text as="div" size="2" weight="bold" style={{ marginBottom: 6 }}>
-                  Email
+                  {mode === 'register' ? 'Email' : 'Email or username'}
                 </Text>
                 <TextField.Root>
                   <TextField.Input
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    name={mode === 'register' ? 'email' : 'identifier'}
+                    type={mode === 'register' ? 'email' : 'text'}
+                    autoComplete={mode === 'register' ? 'email' : 'username'}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={mode === 'register' ? email : identifier}
+                    onChange={(event) => mode === 'register' ? setEmail(event.target.value) : setIdentifier(event.target.value)}
                     required
                   />
                 </TextField.Root>
@@ -139,7 +178,7 @@ export function AuthScreen({ onAuthenticated }: Props) {
               </div>
 
               <Button size="3" type="submit" disabled={busy}>
-                {busy ? 'Please wait...' : mode === 'register' ? 'Create workspace' : 'Sign in'}
+                {busy ? 'Please wait...' : mode === 'register' ? 'Create account' : 'Sign in'}
               </Button>
             </Flex>
           </form>
@@ -150,19 +189,29 @@ export function AuthScreen({ onAuthenticated }: Props) {
               variant="ghost"
               size="2"
               type="button"
-              onClick={() => {
-                setMode(mode === 'register' ? 'login' : 'register');
-                setShowPassword(false);
-              }}
+              disabled={busy}
+              onClick={() => { window.location.hash = mode === 'register' ? '/login' : '/register'; }}
             >
-              {mode === 'register' ? 'Sign in' : 'Create one'}
+              {mode === 'register' ? 'Sign in' : 'Create account'}
             </Button>
           </Text>
 
           {notice && (
-            <Text size="2" color="red">
+            <Text as="p" role="alert" size="2" color="red">
               {notice}
             </Text>
+          )}
+          {requestError && (
+            <details>
+              <summary>Technical details</summary>
+              <Text as="p" size="1" color="gray" mt="2" style={{ overflowWrap: 'anywhere' }}>
+                {requestError.details.method} {requestError.details.url}<br />
+                Page: {requestError.details.pageOrigin}<br />
+                {requestError.details.status ? `HTTP ${requestError.details.status}` : requestError.details.kind === 'timeout' ? 'Request timed out' : 'No readable server response'}<br />
+                {requestError.details.requestId && <>Request ID: {requestError.details.requestId}<br /></>}
+                More details are available in the browser console.
+              </Text>
+            </details>
           )}
         </Flex>
       </Card>

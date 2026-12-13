@@ -11,7 +11,12 @@ export class DatabaseService extends Pool implements OnModuleDestroy, OnModuleIn
 
   async onModuleInit() {
     // Upgrade existing development databases before document jobs resume.
+    await this.query('ALTER TABLE documents ADD COLUMN IF NOT EXISTS size_bytes integer');
+    await this.query('ALTER TABLE conversations ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES users(id) ON DELETE SET NULL');
+    await this.query('ALTER TABLE conversations ADD COLUMN IF NOT EXISTS document_ids uuid[]');
     await this.query('ALTER TABLE documents ADD COLUMN IF NOT EXISTS failure_reason text');
+    await this.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS username text');
+    await this.query('CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_key ON users (lower(username))');
   }
 
   async onModuleDestroy() {

@@ -1,28 +1,54 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@radix-ui/themes/styles.css';
+import './cursors.css';
 import { Theme } from '@radix-ui/themes';
-import { Auth } from './api';
+import { Auth, AuthUser } from './api';
 import { AuthScreen } from './AuthScreen';
-import { Dashboard } from './Dashboard';
+import { LandingPage } from './LandingPage';
+
+const Dashboard = lazy(async () => ({ default: (await import('./Dashboard')).Dashboard }));
+
+function subscribeToRoute(change: () => void) {
+  window.addEventListener('hashchange', change);
+  return () => window.removeEventListener('hashchange', change);
+}
 
 function App() {
+  const route = useSyncExternalStore(subscribeToRoute, () => window.location.hash);
   const [auth, setAuth] = useState<Auth | null>(() => {
     const storedAuth = localStorage.getItem('atlas-auth');
     return storedAuth ? JSON.parse(storedAuth) : null;
   });
 
+  function handleUserChanged(user: AuthUser) {
+    setAuth((current) => {
+      if (!current) return current;
+      const next = { ...current, user };
+      localStorage.setItem('atlas-auth', JSON.stringify(next));
+      return next;
+    });
+  }
+
   function handleSignOut() {
     localStorage.removeItem('atlas-auth');
+    window.location.hash = '/home';
     setAuth(null);
   }
 
   return (
     <Theme appearance="light" accentColor="violet" grayColor="slate">
-      {auth ? (
-        <Dashboard auth={auth} onSignOut={handleSignOut} />
+      {auth && route !== '#/home' && route !== '#features' ? (
+        <Suspense fallback={<div role="status">Loading your workspace…</div>}>
+          <Dashboard auth={auth} onSignOut={handleSignOut} onUserChanged={handleUserChanged} />
+        </Suspense>
+      ) : route === '#/login' || route === '#/register' ? (
+        <AuthScreen key={route} mode={route === '#/register' ? 'register' : 'login'} onAuthenticated={(next) => {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/workspace');
+          setAuth(next);
+        }} />
       ) : (
-        <AuthScreen onAuthenticated={setAuth} />
+        <LandingPage signedIn={!!auth} />
       )}
     </Theme>
   );

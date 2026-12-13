@@ -1,0 +1,15 @@
+/* Include Radix menus and select options rendered in portals. */
+:is(button, a[href], summary, select, input[type="file"],
+    [role="button"], [role="menuitem"], [role="menuitemcheckbox"],
+    [role="menuitemradio"], [role="option"]) {
+  cursor: pointer;
+}
+
+:is(button, select, input[type="file"]):disabled,
+[aria-disabled="true"], [data-disabled] {
+  cursor: not-allowed;
+}
+
+input[type="file"]::file-selector-button {
+  cursor: inherit;
+}

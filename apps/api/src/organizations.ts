@@ -45,6 +45,7 @@ export class OrganizationsService {
         SELECT
           u.id user_id,
           u.email,
+          u.username,
           m.role,
           u.created_at joined_at
         FROM memberships m
