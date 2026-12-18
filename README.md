@@ -71,6 +71,11 @@ dashboard build command empty to avoid building twice.
 
 ## Link previews
 
+The public URL is `https://knowledgehub.roycheruiyot-10.workers.dev/`.
+The Worker name in `wrangler.jsonc` is `knowledgehub` to match that deployment.
+The `knowledgehub-web.roycheruiyot-10.workers.dev` hostname returns 404; do not use
+it in LinkedIn posts.
+
 Social preview metadata lives in `apps/web/index.html` so crawlers can read it
 without running JavaScript. The preview image is `apps/web/public/social-preview.png`
 (1200 × 630); its editable source is `social-preview.svg` in the same directory.
@@ -82,3 +87,7 @@ Deploy with `npx wrangler deploy` (the configured build runs automatically), the
 inspect the public URL in [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/)
 to refresh its cached preview before adding the project link again. Check that both
 the page and `/social-preview.png` return HTTP 200 without authentication.
+`apps/web/public/robots.txt` explicitly allows crawling and prevents the SPA
+fallback from serving HTML at `/robots.txt`.
+Refreshing in Post Inspector applies to new posts; existing posts retain their
+cached previews. Create a new post after inspecting the URL.
