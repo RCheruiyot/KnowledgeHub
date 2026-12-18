@@ -80,8 +80,9 @@ Social preview metadata lives in `apps/web/index.html` so crawlers can read it
 without running JavaScript. The preview image is `apps/web/public/social-preview.png`
 (1200 × 630); its editable source is `social-preview.svg` in the same directory.
 After editing the SVG, export it to PNG at those dimensions as well.
-If the public hostname changes, update the canonical, Open Graph, and Twitter URLs
-in `index.html`.
+Set `VITE_PUBLIC_SITE_URL` at build time to change the public URL, including its
+trailing slash. Vite uses it for the asset base path and the canonical, Open Graph,
+and Twitter URLs. The default remains the Cloudflare Worker URL.
 
 Deploy with `npx wrangler deploy` (the configured build runs automatically), then
 inspect the public URL in [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/)
@@ -91,3 +92,37 @@ the page and `/social-preview.png` return HTTP 200 without authentication.
 fallback from serving HTML at `/robots.txt`.
 Refreshing in Post Inspector applies to new posts; existing posts retain their
 cached previews. Create a new post after inspecting the URL.
+
+If Post Inspector reports **Unable to connect to server. Bad DNS, bad gateway,
+or invalid server address**, verify DNS and HTTPS before changing preview tags.
+A successful request using the `LinkedInBot` user agent does not reproduce
+LinkedIn's source IP or network path. Cloudflare also applies a managed Browser
+Integrity Check to `workers.dev`; a rejected automated client can receive HTTP
+403 with error 1010 before reaching the app. This check cannot be disabled on
+`workers.dev`. See [Cloudflare's workers.dev documentation](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/).
+
+To control those checks, attach a hostname in a Cloudflare zone you own through
+**Workers & Pages > knowledgehub > Settings > Domains & Routes > Add > Custom
+Domain**. Set `VITE_PUBLIC_SITE_URL` to that hostname's HTTPS URL,
+redeploy, and inspect the new URL. If it still fails, investigate the custom
+domain's security events or contact LinkedIn support with the inspector error;
+do not assume that changing metadata resolves a connection failure.
+
+## Free demo URL with GitHub Pages
+
+If you do not own a domain, `.github/workflows/deploy-pages.yml` provides an
+alternate portfolio/demo deployment outside `workers.dev`. It runs manually;
+Cloudflare deployment continues to use its existing configuration.
+
+1. Push these changes to the default branch on GitHub.
+2. In the repository's **Settings > Pages > Build and deployment**, set **Source**
+   to **GitHub Actions**.
+3. In **Actions > Deploy demo to GitHub Pages**, choose **Run workflow**.
+4. After deployment succeeds, inspect `https://rcheruiyot.github.io/KnowledgeHub/`
+   in LinkedIn Post Inspector, then use that URL in a new post.
+
+The workflow reads the Pages URL from GitHub and builds the asset paths and social
+metadata for that URL. Hash routes such as `/KnowledgeHub/#/demo` work without
+server rewrites. This publishes the web app and its in-browser demo; account and
+document features still need a deployed API and `VITE_API_URL`. GitHub Pages is
+available free for public repositories; see [GitHub's Pages documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
