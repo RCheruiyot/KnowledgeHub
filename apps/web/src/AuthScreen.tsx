@@ -184,6 +184,10 @@ export function AuthScreen({ mode, onAuthenticated }: Props) {
           </form>
 
           <Text size="2" color="gray">
+            Just exploring? <Link href="#/demo">Try the demo without an account</Link>.
+          </Text>
+
+          <Text size="2" color="gray">
             {mode === 'register' ? 'Already have an account?' : 'New to KnowledgeHub?'}{' '}
             <Button
               variant="ghost"

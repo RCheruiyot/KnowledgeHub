@@ -81,6 +81,20 @@
 .workspace-navigation { display: flex; align-items: center; gap: 14px; margin-left: auto; padding-inline: 8px; flex-shrink: 0; }
 .workspace-name > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .workspace .landing-mark { flex: none; }
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--violet-6);
+  border-radius: 10px;
+  background: var(--violet-2);
+}
+.demo-banner > div { flex: 1 1 280px; }
+.demo-banner a { flex-shrink: 0; }
 .mobile-switch { display: none; }
 .workspace-body {
   display: grid;

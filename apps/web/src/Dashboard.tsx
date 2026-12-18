@@ -106,12 +106,16 @@ export function Dashboard({ auth, onSignOut, onUserChanged }: Props) {
   function selectFile(nextFile: File | null) {
     setFile(null);
     if (!nextFile) return;
+    if (auth.demo && !/\.(md|markdown|txt)$/i.test(nextFile.name)) {
+      setUploadError('Try a Markdown or text file in the demo. Create an account to upload PDF and Word documents.');
+      return;
+    }
     if (!/\.(pdf|docx|md|markdown|txt)$/i.test(nextFile.name)) {
       setUploadError('Choose a PDF, DOCX, Markdown, or text file.');
       return;
     }
-    if (nextFile.size > 20 * 1024 * 1024) {
-      setUploadError('Choose a file smaller than 20 MB.');
+    if (nextFile.size > (auth.demo ? 1 : 20) * 1024 * 1024) {
+      setUploadError(auth.demo ? 'Choose a file smaller than 1 MB for the demo.' : 'Choose a file smaller than 20 MB.');
       return;
     }
     setUploadError('');
@@ -203,7 +207,7 @@ export function Dashboard({ auth, onSignOut, onUserChanged }: Props) {
             {auth.organization.name}
           </Heading>
           <Text size="2" color="gray">
-            {auth.user?.username ? `Signed in as ${auth.user.username}` : 'KnowledgeHub workspace'}
+            {auth.demo ? 'Explore KnowledgeHub' : auth.user?.username ? `Signed in as ${auth.user.username}` : 'KnowledgeHub workspace'}
           </Text>
         </Box>
 
@@ -215,7 +219,7 @@ export function Dashboard({ auth, onSignOut, onUserChanged }: Props) {
           </Dialog.Trigger>
           <Dialog.Content style={{ maxWidth: 640 }}>
             <Dialog.Title>Workspace settings</Dialog.Title>
-            <Dialog.Description size="2" color="gray" mb="4">Manage workspace members and their roles.</Dialog.Description>
+            <Dialog.Description size="2" color="gray" mb="4">{auth.demo ? 'Explore the sample team and workspace roles.' : 'Manage workspace members and their roles.'}</Dialog.Description>
             <WorkspaceSettings
               auth={auth}
               currentUserRole={currentUserRole}
@@ -231,11 +235,18 @@ export function Dashboard({ auth, onSignOut, onUserChanged }: Props) {
           </Dialog.Content>
         </Dialog.Root>
         <Button variant="ghost" size="2" type="button" onClick={onSignOut}>
-          Sign out
+          {auth.demo ? 'Exit demo' : 'Sign out'}
         </Button>
         </nav>
 
       </header>
+      {auth.demo && <aside className="demo-banner" aria-label="About this demo">
+        <div>
+          <Text as="p" size="2" weight="bold">You’re exploring a demo workspace</Text>
+          <Text as="p" size="2">Sample answers quote matching document passages. Changes stay in this tab and reset when you leave or refresh.</Text>
+        </div>
+        <Button asChild size="2" variant="soft"><a href="#/register">Create your own workspace</a></Button>
+      </aside>}
       <div className="mobile-switch">
         <Button size="2" variant={libraryOpen ? 'soft' : 'solid'} onClick={() => setLibraryOpen(false)}>Chat</Button>
         <Button size="2" variant={libraryOpen ? 'solid' : 'soft'} onClick={() => setLibraryOpen(true)}>Conversations &amp; files</Button>
@@ -276,14 +287,14 @@ export function Dashboard({ auth, onSignOut, onUserChanged }: Props) {
                       disabled={disableUpload}
                       aria-label="Choose a document to upload"
                       aria-describedby="upload-help"
-                      accept=".pdf,.docx,.md,.markdown,.txt"
+                      accept={auth.demo ? '.md,.markdown,.txt' : '.pdf,.docx,.md,.markdown,.txt'}
                       onChange={(event) => {
                         selectFile(event.target.files?.[0] || null);
                         event.target.value = '';
                       }}
                     />
                     <UploadIcon /><span className="upload-zone-title">{file ? file.name : 'Choose a file or drop it here'}</span>
-                    <span id="upload-help">PDF, DOCX, Markdown, or text · Up to 20&nbsp;MB</span>
+                    <span id="upload-help">{auth.demo ? 'Markdown or text · Up to 1 MB · Kept in this tab' : 'PDF, DOCX, Markdown, or text · Up to 20 MB'}</span>
                   </label>
                   {uploadError && <Text color="red" role="alert" size="2">{uploadError}</Text>}
                   {file && <Button type="submit" variant="solid" disabled={disableUpload}>
@@ -296,7 +307,7 @@ export function Dashboard({ auth, onSignOut, onUserChanged }: Props) {
         <main className="workspace-main">
           <div className="chat-header">
             <Heading as="h2" size="4" className="truncate" title={activeChat?.title}>{activeChat?.title || 'Ask your documents'}</Heading>
-            <Text color="gray" size="2">Answers use your workspace documents and include sources you can check.</Text>
+            <Text color="gray" size="2">{auth.demo ? 'Explore sample answers and follow citations back to the source.' : 'Answers use your workspace documents and include sources you can check.'}</Text>
           </div>
           <div className="transcript" ref={scroll} onScroll={e => {
             const box = e.currentTarget;
@@ -320,7 +331,8 @@ export function Dashboard({ auth, onSignOut, onUserChanged }: Props) {
                     <Heading as="h3" size="5">What would you like to know?</Heading>
                     <Text as="p" color="gray" size="2" mt="2">Try a question or pick up a previous conversation.</Text>
                     <Flex gap="2" wrap="wrap" mt="4">
-                      {['Summarize the key points.', 'What topics are covered?', 'List the action items.'].map(prompt =>
+                      {(auth.demo ? ['What is our learning budget?', 'How do I request time off?', 'What are the launch action items?']
+                        : ['Summarize the key points.', 'What topics are covered?', 'List the action items.']).map(prompt =>
                         <Button key={prompt} variant="soft" disabled={!canAsk || busy} onClick={() => {
                           setQuestion(prompt);
                           questionInput.current?.focus();

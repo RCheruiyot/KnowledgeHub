@@ -28,3 +28,30 @@ Existing MinIO data remains in the `minio_data` volume.
 - OpenAI Responses API answers, stored conversation messages, and returned citations
 
 Redis, Stripe, background queues, analytics, GitHub Actions, and Terraform deployment are the next layers; they are intentionally not wired into this first vertical slice.
+
+## Try the demo
+
+Choose **Try demo** on the home page, or open `/#/demo`, to explore the workspace
+without an account. Each visit starts with sample documents, a conversation with
+citations, and a sample team. Visitors can ask questions, follow citations, preview
+documents, manage conversations and documents, and upload Markdown or text files
+up to 1 MB. Demo answers quote matching passages locally; they do not call an AI
+provider. PDF/Word uploads and account/team changes require a real account.
+
+Demo data stays in memory in the current browser tab and resets when leaving the
+demo or refreshing. Demo requests never reach the API, and entering or exiting the
+demo preserves an existing signed-in session.
+
+## Link previews
+
+Social preview metadata lives in `apps/web/index.html` so crawlers can read it
+without running JavaScript. The preview image is `apps/web/public/social-preview.png`
+(1200 × 630); its editable source is `social-preview.svg` in the same directory.
+After editing the SVG, export it to PNG at those dimensions as well.
+If the public hostname changes, update the canonical, Open Graph, and Twitter URLs
+in `index.html`.
+
+Deploy with `npx wrangler deploy` (the configured build runs automatically), then
+inspect the public URL in [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/)
+to refresh its cached preview before adding the project link again. Check that both
+the page and `/social-preview.png` return HTTP 200 without authentication.

@@ -62,8 +62,8 @@ export function WorkspaceSettings({
   const [role, setRole] = useState<Exclude<MemberRole, 'owner'>>('member');
   const [busyUserId, setBusyUserId] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
-  const canManageMembers = ['owner', 'admin'].includes(currentUserRole);
-  const canManageRoles = currentUserRole === 'owner';
+  const canManageMembers = !auth.demo && ['owner', 'admin'].includes(currentUserRole);
+  const canManageRoles = !auth.demo && currentUserRole === 'owner';
 
   async function handleAddMember(event: FormEvent) {
     event.preventDefault();
@@ -118,9 +118,9 @@ export function WorkspaceSettings({
   return (
     <Flex direction="column" gap="4">
       <Card size="2">
-        <Heading as="h2" size="3">Your account</Heading>
+        <Heading as="h2" size="3">{auth.demo ? 'Demo visitor' : 'Your account'}</Heading>
         <Text as="p" size="2" color="gray" mt="2">{auth.user?.email}</Text>
-        <form onSubmit={handleSaveProfile}>
+        {auth.demo ? <Text as="p" size="2" color="gray" mt="2">This is a sample team. Create your own workspace to edit your profile and add teammates.</Text> : <form onSubmit={handleSaveProfile}>
           <Flex direction="column" gap="2" mt="3">
             <label htmlFor="profile-username"><Text size="2" weight="medium">Username</Text></label>
             <TextField.Root>
@@ -141,7 +141,7 @@ export function WorkspaceSettings({
             <Text id="profile-username-help" size="1" color="gray">3–30 letters, numbers, dots, underscores, or hyphens. Use your username or email to sign in.</Text>
             <Button type="submit" disabled={savingProfile || username.trim() === (auth.user?.username || '')}>{savingProfile ? 'Saving…' : 'Save username'}</Button>
           </Flex>
-        </form>
+        </form>}
       </Card>
       <Card size="2">
         <Flex align="start" justify="between" gap="3">

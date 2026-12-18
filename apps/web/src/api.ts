@@ -1,11 +1,13 @@
 import { readAnswer } from './answerStream';
 import { createRequest } from './request';
+import { withDemo } from './demo';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export type AuthUser = { id: string; email: string; username: string | null };
 
 export type Auth = {
+  demo?: true;
   user?: AuthUser;
   token: string;
   organization: {
@@ -66,7 +68,7 @@ export type WorkspaceMembersResponse = {
   members: WorkspaceMember[];
 };
 
-const request = createRequest(API);
+const request = withDemo(createRequest(API));
 
 export function authenticate(mode: 'login' | 'register', identifier: string, password: string, username?: string) {
   return request<Auth>(`/auth/${mode}`, {

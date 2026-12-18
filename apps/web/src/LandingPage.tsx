@@ -34,10 +34,14 @@ export function LandingPage({ signedIn = false }: { signedIn?: boolean }) {
             </Text>
             <Flex mt="5" gap="5" align="center" wrap="wrap">
               <Button asChild size="3">
+                <a href="#/demo">Try demo <span aria-hidden="true">→</span></a>
+              </Button>
+              <Button asChild size="3" variant="outline">
                 <a href={signedIn ? '#/workspace' : '#/register'}>{signedIn ? 'Go to workspace' : 'Create account'} <span aria-hidden="true">→</span></a>
               </Button>
               <Link size="2" href="#features">Explore features</Link>
             </Flex>
+            <Text as="p" size="2" color="gray" mt="3">No sign-up needed. Explore a workspace with sample documents and answers.</Text>
           </Box>
           <figure className="landing-example" aria-labelledby="example-label">
             <figcaption id="example-label">Example workspace</figcaption>

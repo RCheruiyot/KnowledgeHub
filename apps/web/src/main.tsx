@@ -8,6 +8,7 @@ import { AuthScreen } from './AuthScreen';
 import { LandingPage } from './LandingPage';
 
 const Dashboard = lazy(async () => ({ default: (await import('./Dashboard')).Dashboard }));
+const DemoWorkspace = lazy(async () => ({ default: (await import('./DemoWorkspace')).DemoWorkspace }));
 
 function subscribeToRoute(change: () => void) {
   window.addEventListener('hashchange', change);
@@ -38,7 +39,11 @@ function App() {
 
   return (
     <Theme appearance="light" accentColor="violet" grayColor="slate">
-      {auth && route !== '#/home' && route !== '#features' ? (
+      {route === '#/demo' ? (
+        <Suspense fallback={<div role="status">Opening the demo…</div>}>
+          <DemoWorkspace />
+        </Suspense>
+      ) : auth && route !== '#/home' && route !== '#features' ? (
         <Suspense fallback={<div role="status">Loading your workspace…</div>}>
           <Dashboard auth={auth} onSignOut={handleSignOut} onUserChanged={handleUserChanged} />
         </Suspense>
