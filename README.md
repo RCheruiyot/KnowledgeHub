@@ -42,6 +42,33 @@ Demo data stays in memory in the current browser tab and resets when leaving the
 demo or refreshing. Demo requests never reach the API, and entering or exiting the
 demo preserves an existing signed-in session.
 
+## Deploy the web app to Cloudflare Workers
+
+This repository uses npm workspaces. Install dependencies from the repository
+root with `npm ci`, then build the web app with `npm run build:web`. The app lives
+in `apps/web`, and its build output is `apps/web/dist`.
+
+For a Git-connected Worker, configure **Settings > Build** as follows:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | Repository root (leave empty) |
+| Build command | `npm run build:web` |
+| Deploy command | `npx wrangler deploy` |
+
+Cloudflare automatically installs dependencies before running the build command.
+Do not use `npm --prefix frontend ci`: there is no `frontend` directory in this
+repository. The workspace uses the root `package-lock.json`.
+
+The dashboard build command is stored separately from `wrangler.jsonc`, so changing
+the repository's Wrangler configuration will not replace an old dashboard command.
+See [Cloudflare's build configuration documentation](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+
+For CLI deployments, run `npx wrangler deploy` from the repository root after
+installing dependencies. The `build.command` in `wrangler.jsonc` builds the app
+automatically. With that configuration, Git-connected builds can also leave the
+dashboard build command empty to avoid building twice.
+
 ## Link previews
 
 Social preview metadata lives in `apps/web/index.html` so crawlers can read it
